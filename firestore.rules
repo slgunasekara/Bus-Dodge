@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A display name + a small profile picture. Every logged-in player can read it (the leaderboard shows it);
+    // you can only write your own.
+    match /publicProfiles/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid
+                   && request.resource.data.keys().hasOnly(['name', 'photo'])
+                   && request.resource.data.get('name', '').size() <= 40
+                   && request.resource.data.get('photo', '').size() < 60000;
+    }
+
+    // One document per finished run
+    match /scores/{id} {
+      allow read: if request.auth != null;                        // the leaderboard needs everyone's scores
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid     // a run always belongs to the logged-in player
+                    && request.resource.data.keys().hasOnly(['userId', 'playerName', 'score', 'coins', 'note', 'favorite', 'hidden', 'createdAt'])
+                    && request.resource.data.playerName is string && request.resource.data.playerName.size() <= 40
+                    && request.resource.data.score is int
+                    && request.resource.data.score >= 0 && request.resource.data.score <= 100000
+                    && request.resource.data.get('coins', 0) is int
+                    && request.resource.data.get('coins', 0) >= 0 && request.resource.data.get('coins', 0) <= 5000;
+      // you can change ONLY note / favorite / hidden of your own run (so nobody can raise a score afterwards)
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note', 'favorite', 'hidden'])
+                    && request.resource.data.get('note', '').size() <= 60;
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+  }
+}
