@@ -118,6 +118,6 @@ eas build -p android --profile production
 Download the APK from the link in the terminal or from expo.dev (Projects, Builds) and install it on an Android phone.
 
 
-Bus Dodge project submit apk  : https://expo.dev/artifacts/eas/HG-RTLzT4svw2R8NjxNO-ZnmyUAYK7qa2A57A9SB7cA.apk
+Bus Dodge project apk  : https://expo.dev/artifacts/eas/HG-RTLzT4svw2R8NjxNO-ZnmyUAYK7qa2A57A9SB7cA.apk
  
  
