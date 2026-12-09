@@ -10,7 +10,6 @@ const THEME = {
   ghost: { colors: ['#2A3350', '#222A42'] as const, edge: '#10131B', text: '#F4F6FA' }
 }
 
-// Chunky "arcade" button: gradient face, a darker bottom edge, and it sinks when pressed
 export default function GameButton ({ label, onPress, variant = 'primary', size = 'md', icon, disabled, loading, style }: Props) {
   const t = THEME[variant]
   return (
