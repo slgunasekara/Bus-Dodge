@@ -5,6 +5,12 @@
 Bus Dodge is a 2D top-down endless runner for Android, built with **React Native (Expo SDK 58) and Firebase**.
 You drive a bus on a three-lane road, tap the left or right half of the screen to change lane, grab coins and dodge the traffic.
 One crash ends the run. Your score is the distance you travelled, and every run is saved to your account so you can climb the leaderboard.
+
+## Download the APK
+[**Download Bus Dodge for Android (APK)**](https://expo.dev/artifacts/eas/HG-RTLzT4svw2R8NjxNO-ZnmyUAYK7qa2A57A9SB7cA.apk)
+ 
+Open the link on an Android phone, download the file and install it. If Android asks, allow installing from unknown sources.
+
  
 ## Screenshots
  
@@ -110,5 +116,8 @@ eas init
 eas build -p android --profile production
 ```
 Download the APK from the link in the terminal or from expo.dev (Projects, Builds) and install it on an Android phone.
+
+
+Bus Dodge project submit apk  : https://expo.dev/artifacts/eas/HG-RTLzT4svw2R8NjxNO-ZnmyUAYK7qa2A57A9SB7cA.apk
  
  
