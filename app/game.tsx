@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import RequireAuth from '@/components/RequireAuth'
-import { Animated as RNAnimated, AppState, BackHandler, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { AppState, BackHandler, Pressable, Text, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, FadeInDown, FadeOut, ZoomIn, useAnimatedStyle, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptic } from '@/utils/haptics'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MaterialIcons as MaterialIcon } from '@expo/vector-icons'
-import { Bus, Cone } from '@/components/game/Vehicles'
 import { Scenery } from '@/components/game/Scenery'
 import { CrashFx } from '@/components/game/CrashFx'
-import Traffic from '@/components/game/Traffic'
+import Objects, { ObjectsHandle } from '@/components/game/Objects'
 import Confetti from '@/components/game/Confetti'
 import { roadWidth } from '@/components/game/RoadBackdrop'
 import { PausePanel, GameOverPanel } from '@/components/game/Panels'
@@ -42,8 +41,7 @@ function Game({ onRestart }: { onRestart: () => void }) {
   const sizes = SLOT_LOOKS.map((l) => { const w = laneW * (l.bus ? 0.68 : 0.56); return { w, h: w * (l.bus ? 2.3 : 1.9) } })
 
   const lane = useSharedValue(1)
-  // The player bus is placed by React Native itself (no Reanimated), so it can't be left at a stale position.
-  const [laneAnim] = useState(() => new RNAnimated.Value(1))
+  const objects = useRef<ObjectsHandle>(null)
   const busX = useSharedValue(laneX(1))
   const scroll = useSharedValue(0), dist = useSharedValue(0), speed = useSharedValue(300), lv = useSharedValue(1)
   const crash = useSharedValue(0), slowmo = useSharedValue(0), over = useSharedValue(false), paused = useSharedValue(true)   // starts paused: the countdown runs first
@@ -56,7 +54,7 @@ function Game({ onRestart }: { onRestart: () => void }) {
   const [startBest] = useState(bestScore)                 // best score BEFORE this run (to detect a new record)
   const [score, setScore] = useState(0), [final, setFinal] = useState<number | null>(null)
   const [count, setCount] = useState<number | null>(3)   // 3,2,1,0(=GO) then null (running)
-  const [pause, setPause] = useState(false), [crashed, setCrashed] = useState(false), [save, setSave] = useState<'saving' | 'saved' | 'error'>('saving')
+  const [pause, setPause] = useState(false), [crashed, setCrashed] = useState(false), [save, setSave] = useState<'saving' | 'saved' | 'error' | 'offline'>('saving')
   const [hint, setHint] = useState(true), [level, setLevel] = useState(1), [kmh, setKmh] = useState(60)
   const [closeCalls, setCloseCalls] = useState(0), [coins, setCoins] = useState(0), coinsRef = useRef(0)
   const [banner, setBanner] = useState<string | null>(null), [toast, setToast] = useState<{ id: number; text: string } | null>(null), [pops, setPops] = useState<PopT[]>([])
@@ -114,7 +112,7 @@ function Game({ onRestart }: { onRestart: () => void }) {
     setLevel(l); play('level'); setBanner(`Level ${l} · Speed up!`); later(() => setBanner(null), 1800)
   }
 
-  const sendScore = (m: number) => { setSave('saving'); createScore(m, coinsRef.current).then(() => setSave('saved')).catch(() => setSave('error')) }
+  const sendScore = (m: number) => { setSave('saving'); later(() => setSave((v) => (v === 'saving' ? 'offline' : v)), 8000); createScore(m, coinsRef.current).then(() => setSave('saved')).catch(() => setSave('error')) }
   useEffect(() => {   // leaving the app pauses the game; Resume starts a new countdown
     const s = AppState.addEventListener('change', (st) => { if (st !== 'active' && !over.get()) { paused.set(true); idle.set(false); setCount(null); setPause(true) } })
     return () => s.remove()
@@ -128,6 +126,8 @@ function Game({ onRestart }: { onRestart: () => void }) {
   const jsNear = useCallback((c: number, b: number) => events.current.onNearMiss(c, b), [])
   const jsCoin = useCallback(() => events.current.onCoin(), [])
   const jsLevel = useCallback((l: number) => events.current.onLevelUp(l), [])
+
+  const jsDraw = useCallback((o: Ob[], c: Pt[], x: number) => objects.current?.draw(o, c, x), [])
 
   // ---- GAME LOOP: runs every frame on the UI thread, no React re-renders ----
   const frame = useCallback((f: { timeSincePreviousFrame: number | null }) => {
@@ -210,6 +210,7 @@ function Game({ onRestart }: { onRestart: () => void }) {
       }
     }
     obs.value = a
+    scheduleOnRN(jsDraw, a, cs, busX.value)   // draw exactly what was just checked
     tick.value += dt
     if (tick.value > 0.25) { tick.value = 0; scheduleOnRN(jsTick, Math.floor(m), Math.round(speed.value * 0.2)) }
   }, [W, H]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -220,7 +221,6 @@ function Game({ onRestart }: { onRestart: () => void }) {
     const n = Math.min(2, Math.max(0, lane.get() + dir)); if (n === lane.get()) return
     lane.set(n); setHint(false); play('tick'); buzz('tap')
     busX.set(withTiming(laneX(n), { duration: 160 }))
-    RNAnimated.timing(laneAnim, { toValue: n, duration: 160, useNativeDriver: true }).start()
   }
   const doPause = () => { if (count !== null || over.get()) return; paused.set(true); setPause(true) }
   const doResume = () => { setPause(false); setCount(3) }
@@ -251,12 +251,6 @@ function Game({ onRestart }: { onRestart: () => void }) {
           <View style={{ position: 'absolute', left: busW * 0.15, width: 5, height: 120, borderRadius: 3, backgroundColor: '#0B0B0D', transform: [{ rotate: '-6deg' }] }} />
           <View style={{ position: 'absolute', right: busW * 0.15, width: 5, height: 120, borderRadius: 3, backgroundColor: '#0B0B0D', transform: [{ rotate: '-6deg' }] }} />
         </Animated.View>
-        <Traffic obs={obs} coins={coinPts} sizes={sizes} coinSize={coinS} coinCount={COIN_SLOTS} />
-        <RNAnimated.View pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: H - busY - busH / 2, width: busW, height: busH,
-          transform: [{ translateX: laneAnim.interpolate({ inputRange: [0, 2], outputRange: [laneX(0) - busW / 2, laneX(2) - busW / 2] }) }, { rotate: crashed ? '10deg' : '0deg' }] }}>
-          <View style={{ position: 'absolute', top: -busH * 1.1, left: -busW * 0.3 }}><Cone w={busW * 1.6} h={busH * 1.1} /></View>
-          <Bus w={busW} h={busH} color={skinColor(skin)} />
-        </RNAnimated.View>
         {crashed && <CrashFx crash={crash} x={busX} y={busY} />}
     </>
   ), [W, H, skin, crashed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -267,6 +261,7 @@ function Game({ onRestart }: { onRestart: () => void }) {
         {world}
         {pops.map((p) => <Pop key={p.id + p.text} {...p} />)}
       </Animated.View>
+      <Objects ref={objects} sizes={sizes} coinSize={coinS} startX={laneX(1)} busY={busY} busW={busW} busH={busH} color={skinColor(skin)} crashed={crashed} />
       <Animated.View pointerEvents="none" style={[{ ...fill, backgroundColor: '#fff' }, flash]} />
 
       {/* tap zones: left half = lane left, right half = lane right */}
@@ -299,7 +294,7 @@ function Game({ onRestart }: { onRestart: () => void }) {
       {toast && <Animated.View key={toast.id} entering={FadeInDown} exiting={FadeOut} pointerEvents="none" style={{ position: 'absolute', top: H * 0.32, left: 0, right: 0, alignItems: 'center' }}>
         <View className="flex-row items-center rounded-full border border-[#FFC933]/40 bg-[#12161F]/90 px-5 py-2"><MaterialIcon name="flash-on" size={20} color="#FFC933" /><Text className="ml-1 text-xl font-display text-[#FFC933]">{toast.text}</Text></View></Animated.View>}
       {ready && count !== null && !pause && <View pointerEvents="none" style={{ ...fill, alignItems: 'center', justifyContent: 'center' }}>
-        <Text className="mb-4 text-lg font-display tracking-widest text-white" style={{ textShadowColor: '#000', textShadowRadius: 6 }}>{count === 0 ? 'DRIVE!' : 'GET READY · v7'}</Text>
+        <Text className="mb-4 text-lg font-display tracking-widest text-white" style={{ textShadowColor: '#000', textShadowRadius: 6 }}>{count === 0 ? 'DRIVE!' : 'GET READY'}</Text>
         <Animated.View key={count} entering={ZoomIn.duration(260)} style={{ width: 160, height: 160, borderRadius: 80, borderWidth: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(18,22,31,0.8)', borderColor: count === 0 ? C.yellow : '#fff' }}>
           <Text style={{ fontFamily: 'Fredoka_700Bold', fontSize: count === 0 ? 54 : 84, color: count === 0 ? C.yellow : '#fff' }}>{count === 0 ? 'GO!' : count}</Text>
         </Animated.View>

@@ -1,5 +1,5 @@
 import React from 'react'
-import { View } from 'react-native'
+import { LogBox, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { Stack } from 'expo-router'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -16,6 +16,9 @@ import { SettingsProvider } from '@/context/SettingsContext'
 // let NativeWind `className` work on animated components too
 cssInterop(Animated.View, { className: 'style' })
 cssInterop(Animated.Text, { className: 'style' })
+
+// being offline is not a crash: Firestore retries by itself, so no red error screen for it
+LogBox.ignoreLogs(['Could not reach Cloud Firestore backend'])
 
 // dark toasts that match the game
 const toast = (color: string) => function ToastView (props: any) {

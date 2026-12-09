@@ -3,7 +3,7 @@ import { initializeApp, getApps, getApp } from "firebase/app"
 // @ts-ignore
 import { initializeAuth, getReactNativePersistence, getAuth } from "firebase/auth"
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { getFirestore } from "firebase/firestore"
+import { initializeFirestore } from "firebase/firestore"
 
 // Firebase web app config (project: bus-dodge)
 const firebaseConfig = {
@@ -29,4 +29,5 @@ const createAuth = () => {
 }
 
 export const auth = createAuth()
-export const db = getFirestore(app)
+// long polling: works on networks where Firestore's normal streaming connection times out
+export const db = initializeFirestore(app, { experimentalForceLongPolling: true })

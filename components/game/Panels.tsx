@@ -57,7 +57,7 @@ export function PausePanel ({ onResume, onQuit }: { onResume: () => void; onQuit
   )
 }
 
-type OverProps = { score: number; best: number; isBest: boolean; level: number; closeCalls: number; coins: number; save: 'saving' | 'saved' | 'error'; onRetry: () => void; onAgain: () => void; onHome: () => void }
+type OverProps = { score: number; best: number; isBest: boolean; level: number; closeCalls: number; coins: number; save: 'saving' | 'saved' | 'error' | 'offline'; onRetry: () => void; onAgain: () => void; onHome: () => void }
 export function GameOverPanel ({ score, best, isBest, level, closeCalls, coins, save, onRetry, onAgain, onHome }: OverProps) {
   const tier = tierOf(score)
   const share = () => Share.share({ message: `I scored ${score} m in Bus Dodge 🚌💨 (${tier.title}). Can you beat me?` })
@@ -74,7 +74,7 @@ export function GameOverPanel ({ score, best, isBest, level, closeCalls, coins, 
           <View className='mt-4 w-full flex-row gap-2'>
             <Stat icon='star' value={best} label='Best (m)' /><Stat icon='monetization-on' value={coins} label='Coins' /><Stat icon='flash-on' value={closeCalls} label='Close calls' />
           </View>
-          <Text className='my-3 text-sm' style={{ color: save === 'error' ? '#FF8A8A' : '#9AA3B5' }}>{save === 'saving' ? 'Saving your run…' : save === 'saved' ? `✓ Saved · Level ${level}` : 'Could not save. Check your internet'}</Text>
+          <Text className='my-3 text-sm' style={{ color: save === 'error' ? '#FF8A8A' : '#9AA3B5' }}>{save === 'saving' ? 'Saving your run…' : save === 'saved' ? `✓ Saved · Level ${level}` : save === 'offline' ? 'No connection to server yet. Keep the app open' : 'Could not save. Check your internet'}</Text>
           {save === 'error' && <GameButton label='Retry save' variant='ghost' onPress={onRetry} style={{ width: '100%', marginBottom: 10 }} />}
           <GameButton label='Play again' size='lg' icon={<MaterialIcons name='replay' size={26} color='#12161F' />} onPress={onAgain} style={{ width: '100%' }} />
           <View className='mt-3 w-full flex-row gap-3'>
